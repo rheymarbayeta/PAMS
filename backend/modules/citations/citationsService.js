@@ -1,5 +1,5 @@
 const { generateId, ID_PREFIXES } = require('../../utils/idGenerator');
-const { recordLedgerEntry } = require('../../utils/paymentLedger');
+const { recordLedgerEntry, removeLedgerBySource } = require('../../utils/paymentLedger');
 const repo = require('./citationsRepository');
 const {
   httpError,
@@ -98,9 +98,33 @@ async function updatePayment(citationId, paymentId, body) {
   return { status, citation_id: citationId, payment_id: paymentId };
 }
 
+async function deletePayment(citationId, paymentId) {
+  const citation = await repo.findById(citationId);
+  if (!citation) throw httpError(404, 'Citation not found');
+
+  const existing = await repo.findPayment(paymentId, citationId);
+  if (!existing) throw httpError(404, 'Payment record not found');
+
+  const removed = await repo.deletePayment(paymentId, citationId);
+  if (!removed) throw httpError(404, 'Payment record not found');
+
+  try {
+    await removeLedgerBySource('citation_payments', paymentId);
+  } catch (ledgerErr) {
+    console.error('[Citation Payment] Ledger delete failed (non-fatal):', ledgerErr.message);
+  }
+
+  const totalPaid = await repo.getTotalPaid(citationId);
+  const status = resolvePaymentStatus(totalPaid, citation.fine_amount);
+  await repo.updatePaymentStatus(citationId, status);
+
+  return { status, citation_id: citationId, payment_id: paymentId };
+}
+
 module.exports = {
   listForUser,
   create,
   recordPayment,
   updatePayment,
+  deletePayment,
 };

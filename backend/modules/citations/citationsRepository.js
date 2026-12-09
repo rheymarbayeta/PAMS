@@ -293,6 +293,14 @@ async function updatePaymentFields(paymentId, citationId, fields, values) {
   );
 }
 
+async function deletePayment(paymentId, citationId) {
+  const [result] = await pool.execute(
+    'DELETE FROM citation_payments WHERE payment_id = ? AND citation_id = ?',
+    [paymentId, citationId]
+  );
+  return result.affectedRows > 0;
+}
+
 module.exports = {
   listCitations,
   parseViolations,
@@ -305,4 +313,5 @@ module.exports = {
   updatePaymentStatus,
   findPayment,
   updatePaymentFields,
+  deletePayment,
 };

@@ -455,6 +455,24 @@ router.post('/:id/payment', authorize('SuperAdmin', 'Admin', 'Traffic Officer', 
   }
 });
 
+// Delete a payment record
+router.delete('/:id/payment/:paymentId', authorize('SuperAdmin', 'Admin', 'Traffic Officer', 'Citation Manager'), async (req, res) => {
+  try {
+    const deleted = await citationsService.deletePayment(req.params.id, req.params.paymentId);
+    await logAction(
+      req.user.user_id,
+      'DELETE_CITATION_PAYMENT',
+      `Deleted payment ${deleted.payment_id} for citation: ${deleted.citation_id}`,
+      deleted.citation_id
+    );
+    res.json({ message: 'Payment deleted successfully', status: deleted.status });
+  } catch (error) {
+    console.error('Delete payment error:', error);
+    if (error.status) return res.status(error.status).json({ error: error.message });
+    res.status(500).json({ error: 'Failed to delete payment' });
+  }
+});
+
 // Update an existing payment record (receipt number, amount, payment date)
 router.put('/:id/payment/:paymentId', authorize('SuperAdmin', 'Admin', 'Traffic Officer', 'Citation Manager'), async (req, res) => {
   try {

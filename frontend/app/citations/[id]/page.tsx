@@ -218,6 +218,8 @@ export default function CitationDetailsPage() {
     payment_date: '',
   });
   const [editPaymentSaving, setEditPaymentSaving] = useState(false);
+  const [paymentToDelete, setPaymentToDelete] = useState<PaymentRecord | null>(null);
+  const [deletingPayment, setDeletingPayment] = useState(false);
 
   useEffect(() => {
     if (citationId) {
@@ -391,6 +393,26 @@ export default function CitationDetailsPage() {
       setError(err.response?.data?.error || 'Failed to update payment');
     } finally {
       setEditPaymentSaving(false);
+    }
+  };
+
+  const handleDeletePayment = async () => {
+    if (!paymentToDelete) return;
+    try {
+      setDeletingPayment(true);
+      await api.delete(`/api/citations/${citationId}/payment/${paymentToDelete.payment_id}`);
+      if (editingPaymentId === paymentToDelete.payment_id) {
+        setEditingPaymentId(null);
+      }
+      setPaymentToDelete(null);
+      await fetchCitationDetails();
+      await fetchAuditTrail();
+      showSuccess('Payment deleted successfully');
+    } catch (err: any) {
+      setError(err.response?.data?.error || 'Failed to delete payment');
+      setPaymentToDelete(null);
+    } finally {
+      setDeletingPayment(false);
     }
   };
 
@@ -633,6 +655,48 @@ export default function CitationDetailsPage() {
                     ) : (
                       <>🗑️ Delete Citation</>
                     )}
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {paymentToDelete && (
+            <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+              <div className="bg-white rounded-lg shadow-xl max-w-md w-full">
+                <div className="bg-red-50 border-b border-red-200 px-6 py-4">
+                  <h3 className="text-lg font-bold text-red-900">Delete Payment</h3>
+                </div>
+                <div className="px-6 py-4">
+                  <p className="text-slate-700 mb-2">Remove this payment from the citation history?</p>
+                  <p className="text-sm text-slate-600">
+                    ₱{formatCurrency(Number(paymentToDelete.amount_paid))}
+                    {paymentToDelete.receipt_number ? ` · Receipt ${paymentToDelete.receipt_number}` : ''}
+                    {' · '}
+                    {new Date(paymentToDelete.payment_date).toLocaleDateString('en-US', {
+                      month: 'short',
+                      day: 'numeric',
+                      year: 'numeric',
+                    })}
+                  </p>
+                  <p className="text-xs text-red-600 font-semibold bg-red-50 border border-red-200 rounded px-3 py-2 mt-4">
+                    This cannot be undone. The citation payment status will be recalculated.
+                  </p>
+                </div>
+                <div className="bg-slate-50 border-t border-slate-200 px-6 py-4 flex gap-3 justify-end">
+                  <button
+                    onClick={() => setPaymentToDelete(null)}
+                    disabled={deletingPayment}
+                    className="px-4 py-2 text-sm bg-slate-200 text-slate-700 rounded-lg hover:bg-slate-300 transition-colors font-medium disabled:opacity-50"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    onClick={handleDeletePayment}
+                    disabled={deletingPayment}
+                    className="px-4 py-2 text-sm bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors font-medium disabled:opacity-50"
+                  >
+                    {deletingPayment ? 'Deleting...' : 'Delete Payment'}
                   </button>
                 </div>
               </div>
@@ -1274,12 +1338,20 @@ export default function CitationDetailsPage() {
                           <td className="px-4 py-3 text-slate-600">{payment.notes || '—'}</td>
                           {isAdmin && (
                             <td className="px-4 py-3 text-center">
-                              <button
-                                onClick={() => startEditPayment(payment)}
-                                className="px-2 py-1 text-xs font-semibold text-amber-700 bg-amber-100 rounded hover:bg-amber-200 transition-colors border border-amber-200"
-                              >
-                                Edit
-                              </button>
+                              <div className="flex items-center justify-center gap-1">
+                                <button
+                                  onClick={() => startEditPayment(payment)}
+                                  className="px-2 py-1 text-xs font-semibold text-amber-700 bg-amber-100 rounded hover:bg-amber-200 transition-colors border border-amber-200"
+                                >
+                                  Edit
+                                </button>
+                                <button
+                                  onClick={() => setPaymentToDelete(payment)}
+                                  className="px-2 py-1 text-xs font-semibold text-red-700 bg-red-100 rounded hover:bg-red-200 transition-colors border border-red-200"
+                                >
+                                  Delete
+                                </button>
+                              </div>
                             </td>
                           )}
                         </tr>

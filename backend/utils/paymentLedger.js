@@ -100,4 +100,13 @@ async function listLedger({ module, entityId, dateFrom, dateTo, page = 1, limit 
   };
 }
 
-module.exports = { recordLedgerEntry, listLedger };
+async function removeLedgerBySource(sourceTable, sourceId, connection = null) {
+  if (!sourceTable || !sourceId) return;
+  const db = connection || pool;
+  await db.execute('DELETE FROM payment_ledger WHERE source_table = ? AND source_id = ?', [
+    sourceTable,
+    sourceId,
+  ]);
+}
+
+module.exports = { recordLedgerEntry, listLedger, removeLedgerBySource };
